@@ -1,5 +1,9 @@
 <div align="center">
 
+<img width="2720" height="1530" alt="Gemini_Generated_Image" src="https://github.com/user-attachments/assets/62cd4fdf-79bd-4aea-b007-3213acd71288" />
+<img width="2720" height="1530" alt="Gemini_Generated_Image(1)" src="https://github.com/user-attachments/assets/6f3887d5-4465-42c8-974e-67edd6d237ec" />
+<img width="2720" height="1530" alt="Gemini_Generated_Image(2)" src="https://github.com/user-attachments/assets/e1129d4a-48d2-43fe-81a7-70c7df26d3e3" />
+
 # ⚡ ULTRON v1.0.0 — NEON HIGH Edition
 
 **Pure-Python Autonomous Holographic Desktop AI Core**  
