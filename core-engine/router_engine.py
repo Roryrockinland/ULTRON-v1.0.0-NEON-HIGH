@@ -163,6 +163,13 @@ class RouterEngine:
             )
             return self._make_response(msg, chat_id, lang, 0, "ONLINE")
 
+        if command.startswith("SEND_EMAIL::"):
+            _, to_addr, subj, body = command.split("::", 3)
+            import plugins.email_assistant as email_mod
+            send_res = email_mod.send_email(to_addr, subj, body)
+            msg = f"[EMAIL // {'TERKIRIM' if send_res['ok'] else 'GAGAL'}] {send_res['message']}" if lang == "id" else f"[EMAIL // {'SENT' if send_res['ok'] else 'ERROR'}] {send_res['message']}"
+            return self._make_response(msg, chat_id, lang, 0, "ONLINE")
+
         exec_res = self.run_pc_command(chat_id, command, confirmed=True)
         msg = (
             f"[TERKONFIRMASI & DIEKSEKUSI: {exec_res['stage']}] '{action_desc}'\n{exec_res['output']}"
@@ -606,6 +613,52 @@ class RouterEngine:
         if code_res is not None:
             self.memory.record_user_directive(chat_id, "coding", stripped, code_res["reply"][:180])
             return code_res
+
+
+        # Email Assistant: AI Draft + Sandbox-Guarded Send (/email draft | /email send)
+        if stripped.lower().startswith("/email draft "):
+            payload = stripped[13:].strip()
+            parts = [p.strip() for p in payload.split("|", 1)]
+            if len(parts) < 2:
+                return self._make_response(
+                    "[EMAIL] Usage: /email draft recipient@example.com | Purpose or key points",
+                    chat_id, detected_lang, 0, "ONLINE"
+                )
+            to_addr, intent_desc = parts[0], parts[1]
+            sys_prompt = (
+                "You are ULTRON's Executive Email Composer. Draft a clear, concise, ready-to-send email. "
+                "Output strictly:\nSubject: <subject line>\n\n<email body>"
+            )
+            draft = self.providers.generate(sys_prompt, [], f"Recipient: {to_addr}\nTopic: {intent_desc}", lang=detected_lang)
+            return self._make_response(
+                f"[EMAIL // AI DRAFT READY]\nTo: {to_addr}\n\n{draft}\n\n"
+                f"To send it: /email send {to_addr} | <Subject> | <Body>",
+                chat_id, detected_lang, 0, "ONLINE"
+            )
+
+        if stripped.lower().startswith("/email send "):
+            payload = stripped[12:].strip()
+            parts = [p.strip() for p in payload.split("|", 2)]
+            if len(parts) < 3:
+                return self._make_response(
+                    "[EMAIL] Usage: /email send recipient@example.com | Subject | Message body",
+                    chat_id, detected_lang, 0, "ONLINE"
+                )
+            to_addr, subj, body = parts[0], parts[1], parts[2]
+            cmd_info = f"SEND_EMAIL::{to_addr}::{subj}::{body}"
+            self.pending_confirmations[chat_id] = {
+                "action_desc": f"Send email to '{to_addr}' with subject '{subj}'",
+                "command": cmd_info,
+                "lang": detected_lang,
+            }
+            prompt_text = WickedResponseLibrary.get_confirmation_prompt(
+                f"Send email to '{to_addr}' (Subject: '{subj}')", lang=detected_lang
+            )
+            return self._make_response(
+                f"[SANDBOX GUARD] {prompt_text}",
+                chat_id, detected_lang, 0, "ONLINE",
+                pending_confirmation=self.pending_confirmations[chat_id]
+            )
 
         # Dynamic plugin dispatch (/osint, /smarthome, /english, /code_audit, etc.)
         if stripped.startswith("/"):

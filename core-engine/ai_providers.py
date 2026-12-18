@@ -25,6 +25,10 @@ class AIProviderRouter:
         self.refresh_env()
 
     def refresh_env(self) -> None:
+        self.nvidia_key = os.getenv("NVIDIA_API_KEY", "").strip()
+        self.nvidia_url = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1").strip().rstrip("/")
+        self.nvidia_model = os.getenv("NVIDIA_MODEL", "meta/llama-3.1-70b-instruct").strip()
+
         self.classai_key = os.getenv("CLASSAI_API_KEY", "").strip()
         self.classai_url = os.getenv("CLASSAI_BASE_URL", "https://router.classai.id/v1").strip().rstrip("/")
         self.classai_model = os.getenv("CLASSAI_MODEL", "minimax-m2.7").strip()
@@ -37,6 +41,8 @@ class AIProviderRouter:
     def get_active_provider_info(self) -> Dict[str, Any]:
         self.refresh_env()
         configured_cloud = []
+        if self.nvidia_key:
+            configured_cloud.append(f"NVIDIA NIM ({self.nvidia_model})")
         if self.classai_key:
             configured_cloud.append(f"ClassAI ({self.classai_model})")
         if self.gemini_key:
@@ -118,6 +124,19 @@ class AIProviderRouter:
         return None
 
     def _try_online_ai(self, system_prompt: str, history: List[Dict[str, str]], user_prompt: str) -> Optional[str]:
+        if self.nvidia_key:
+            res = self._call_openai_compatible(
+                url=f"{self.nvidia_url}/chat/completions",
+                api_key=self.nvidia_key,
+                model=self.nvidia_model,
+                system_prompt=system_prompt,
+                history=history,
+                user_prompt=user_prompt,
+            )
+            if res:
+                self.last_provider_used = f"ONLINE_AI/NVIDIA-{self.nvidia_model}"
+                return res
+
         if self.classai_key:
             res = self._call_openai_compatible(
                 url=f"{self.classai_url}/chat/completions",
