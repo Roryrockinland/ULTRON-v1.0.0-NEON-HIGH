@@ -1,5 +1,4 @@
-# ULTRON v1.0.0 — NEON HIGH Edition Dependencies
-# Core & System Telemetry
+# ULTRON v1.0.0 — NEON HIGH UNIFIED Dependencies
 requests>=2.31.0
 psutil>=5.9.8
 python-dotenv>=1.0.1
@@ -8,11 +7,19 @@ pyperclip>=1.8.2
 # Native Pure-Python Desktop Holographic HUD (Zero Browser Dependency)
 PySide6>=6.7.0
 
-# Two-Way Voice Core (Offline TTS + Microphone STT)
+# Two-Way Voice-to-Voice Core (Offline TTS + Microphone STT)
 pyttsx3>=2.90
 SpeechRecognition>=3.10.4
+# Optional microphone backend on Windows/Linux:
+# PyAudio>=0.2.14
+
+# Optional Computer Vision, Gesture Control, OCR & Window Control:
+# opencv-python>=4.9.0
+# mediapipe>=0.10.14
+# Pillow>=10.3.0
+# pytesseract>=0.3.10
+# pygetwindow>=0.0.9
 
 # Optional Layer 2: Native Offline GGUF AI Engine (Zero Ollama Required!)
-# Install via install.bat / install.sh Option [2] or: pip install llama-cpp-python huggingface-hub
 # llama-cpp-python>=0.3.0
 # huggingface-hub>=0.26.0

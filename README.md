@@ -203,9 +203,60 @@ ULTRON includes a built-in **Email Assistant** plugin (`plugins/email_assistant.
 
 ---
 
+---
+
+## 🚀 UNIFIED CORE UPDATE — `core/engine/` + 20 Integrated Modules + Voice-to-Voice + Manual Knowledge
+
+> **Update Highlights:** All core subsystems have been consolidated into a **single unified engine** (`core/engine/`) with **20 integrated core modules** (`core/modules/`), **continuous Voice-to-Voice** (unlocked for tuning), **Manual User Knowledge & Personalization**, **Offline-Primary Dual-Brain + NVIDIA NIM API Priority-1**, and a **Safe Silent Auto-Updater with Rollback**.
+
+### 🧠 1. Primary Brain: 100% Offline Core + NVIDIA NIM API (Priority-1 Cloud)
+ULTRON runs **Offline-First by default** (`ULTRON_PREFER_OFFLINE_AI=true`) and escalates seamlessly to **NVIDIA NIM API** (`ULTRON_PRIMARY_PROVIDER=nvidia`) whenever deep cloud reasoning is needed:
+* **Primary Brain (Offline — Always Active):**
+  * **Layer 1 (`OFFLINE_LIB`):** `0ms` Wicked Response Bank + Gemini Neon Offline Core + 20 Core Modules + Local PC Automation + SQLite Memory.
+  * **Layer 2 (`OFFLINE_AI`):** Native Python `.gguf` inference via `llama-cpp-python` stored inside `assets/models/` (**Zero Ollama required**).
+* **Primary Cloud API (`ONLINE_AI` — Priority 1: NVIDIA NIM):**
+  * Uses **`NVIDIA_API_KEY`** (`https://integrate.api.nvidia.com/v1`, default `meta/llama-3.1-70b-instruct`) as the primary cloud reasoning engine.
+  * Fallback chain: **NVIDIA NIM → ClassAI (`minimax-m2.7`) → Google Gemini → DeepSeek → Qwen**.
+
+### 📦 2. Complete List of 20 Integrated Core Modules (`core/modules/`)
+
+| # | Module | Command(s) | Core Capability |
+| :-: | :--- | :--- | :--- |
+| 1 | `memory_core` | `/memory`, `/teach`, `/prefer`, `/like`, `/dislike`, `/profile`, `/forget`, `/knowledge` | Manual user knowledge teaching, taste profile, search, JSON export to `reports/`, and forget. |
+| 2 | `window_manager` | `/win` | Active window inspection, list windows, minimize/maximize with headless fallback. |
+| 3 | `alarm_watcher` | `/alarm` | Timers and reminders polled via non-blocking background ticks. |
+| 4 | `ambient_watch` | `/ambient` | Ambient CPU/RAM threshold watchdog. |
+| 5 | `writing_studio` | `/write`, `/proofread` | Offline EN/ID proofreader and Markdown draft saver into `workspace/writing/`. |
+| 6 | `form_assistant` | `/form` | Form field classifier with `SENSITIVE_MANUAL_ONLY` protection. |
+| 7 | `tutor_solver` | `/solve` | Safe AST arithmetic and linear equation solver. |
+| 8 | `screen_recorder` | `/rec` | Screenshot & capture manager writing to `captures/shots/` and `captures/videos/`. |
+| 9 | `vault_backup` | `/backup` | SQLite memory snapshots with SHA-256 checksums saved to `backups/`. |
+| 10 | `ai_installer` | `/ai` | Hardware tier detector, `assets/models/` checker, and 3-Layer AI inspector. |
+| 11 | `dev_lab` | `/dev` | Project AST syntax audit, Git/VS Code check, exports `reports/dev_ast_report.json`. |
+| 12 | `login_assistant` | `/login` | Zero-plaintext account bookmark helper. |
+| 13 | `gesture_hub` | `/gesture` | OpenCV + MediaPipe hand-gesture controller with `EMASmoother` & cooldown. |
+| 14 | `clap_wake` | `/clap` | Double-clap acoustic wake trigger wired to Voice-to-Voice alerts. |
+| 15 | `ocr_reader` | `/ocr` | Image text extraction (`pytesseract` + `Pillow`) with graceful fallback. |
+| 16 | `game_assist` | `/game` | Gaming low-overhead performance mode toggle. |
+| 17 | `voice_engine` | `/voice` | Unified Voice-to-Voice loop controller, Room Mode, Wake-Word filter, and redacted log. |
+| 18 | `vision_watch` | `/vision` | Laptop webcam & IP/phone camera watcher (`captures/vision/`). |
+| 19 | `doctor_lab` | `/doctor` | Full 13-directory & 20-module health audit (`reports/doctor_report.json`). |
+| 20 | `updater_lab` | `/update`, `/updater` | Safe Silent Auto-Updater with protected path exclusions & rollback (`reports/update_history.log`). |
+
+### 🛠️ 3. Complete Step-by-Step Installation & Setup Guide
+1. **Windows:** Run `install.bat` (logs to `reports\install.log`) → edit `.env` (`NVIDIA_API_KEY=...`, `ULTRON_PREFER_OFFLINE_AI=true`) → launch with `run_ultron.bat` or `python main.py`.
+2. **Linux / macOS:** Run `chmod +x install.sh && ./install.sh` → edit `.env` → launch with `python main.py` (or `python main.py --cli`).
+3. **Optional Add-Ons:**
+   - Offline GGUF LLM: `pip install llama-cpp-python huggingface-hub` (drop `.gguf` into `assets/models/`)
+   - Voice Microphone: `pip install PyAudio`
+   - Gesture / Vision / OCR: `pip install opencv-python mediapipe Pillow pytesseract pygetwindow`
+
+---
+
 ## 🧪 Run Automated Verification Tests
 ```bash
 python -m unittest discover -s tests -v
+python main.py --self-test
 ```
 
 ---

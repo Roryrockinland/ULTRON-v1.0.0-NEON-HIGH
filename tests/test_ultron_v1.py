@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE = ROOT / "core-engine"
+CORE = ROOT / "core" / "engine"
 if str(CORE) not in sys.path:
     sys.path.insert(0, str(CORE))
 if str(ROOT) not in sys.path:
@@ -27,10 +27,13 @@ class TestUltronV1NeonHigh(unittest.TestCase):
             agents_dir=str(ROOT / "agents"),
             plugins_dir=str(ROOT / "plugins"),
             workspace_dir=str(tmp / "workspace"),
+            models_dir=str(tmp / "assets" / "models"),
             neon_mode="NEON_HIGH",
+            root_dir=str(ROOT),
         )
 
     def tearDown(self):
+        self.router.shutdown()
         self.tmpdir.cleanup()
 
     def test_all_python_files_syntax_clean(self):
@@ -142,7 +145,7 @@ class TestUltronV1NeonHigh(unittest.TestCase):
         self.assertIn("SMART HOME", out_sh)
         out_eng = self.router.plugins.run_plugin("english", "systems are ready")
         self.assertIn("US ENGLISH COACH", out_eng)
-        out_audit = self.router.plugins.run_plugin("code_audit", str(ROOT / "core-engine"))
+        out_audit = self.router.plugins.run_plugin("code_audit", str(ROOT / "core" / "engine"))
         self.assertIn("PASS", out_audit)
 
     def test_first_install_discovery_saved_to_sqlite(self):
@@ -160,7 +163,7 @@ class TestUltronV1NeonHigh(unittest.TestCase):
 
     def test_three_layer_ai_choice_and_offline_parameters(self):
         import os
-        saved = {k: os.environ.pop(k, None) for k in ["CLASSAI_API_KEY", "GEMINI_API_KEY", "DEEPSEEK_API_KEY", "QWEN_API_KEY"]}
+        saved = {k: os.environ.pop(k, None) for k in ["NVIDIA_API_KEY", "CLASSAI_API_KEY", "GEMINI_API_KEY", "DEEPSEEK_API_KEY", "QWEN_API_KEY"]}
         try:
             res = self.router.handle_message("s_ai", "Explain quantum entanglement in detail")
             self.assertIn("NEURAL ENGINE CHOICE REQUIRED", res["reply"])

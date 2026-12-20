@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 set -e
 
+mkdir -p reports config backups captures/shots captures/videos captures/vision assets/models assets/voices workspace/writing
+
 echo "============================================================================"
-echo "  ULTRON v1.0.0 // NEON HIGH EDITION — 3-LAYER AI DESKTOP CORE"
+echo "  ULTRON v1.0.0 // NEON HIGH UNIFIED EDITION — 20 CORE MODULES + V2V"
+echo "  Dual-Brain: Primary OFFLINE Core + NVIDIA NIM Cloud API"
 echo "  Program & System Architecture by Rory Prayana (RORYROCKINLAND)"
-echo "  Powered by Gemini Hydro & Neon  |  MIT License"
+echo "  Powered by Gemini Neon High  |  MIT License"
 echo "============================================================================"
 echo ""
-echo "[GREETING] Initializing local ULTRON desktop intelligence environment..."
-
-mkdir -p logs config workspace models
 
 if [ ! -d ".venv" ]; then
     python3 -m venv .venv
 fi
 
 source .venv/bin/activate
-python -m pip install --upgrade pip > logs/install.log 2>&1
-pip install -r requirements.txt >> logs/install.log 2>&1 || echo "[WARN] Optional package notice; see logs/install.log"
+python -m pip install --upgrade pip > reports/install.log 2>&1
+pip install -r requirements.txt >> reports/install.log 2>&1 || echo "[WARN] Optional package notice; see reports/install.log"
 
 if [ ! -f ".env" ]; then
     cp .env.example .env
@@ -25,25 +25,26 @@ if [ ! -f ".env" ]; then
 fi
 
 echo ""
-echo "Choose your AI Engine setup (3-Layer Architecture):"
-echo "  [1] Layer 1 Only (0ms Offline Library + PC Controls)"
-echo "  [2] Layer 1 + Layer 2 Native Offline AI (llama-cpp-python + GGUF, zero Ollama)"
-echo "  [3] Layer 1 + Layer 3 Online Cloud AI (ClassAI: https://router.classai.id?aff=RORYPR8OJ)"
+echo "Choose your Dual-Brain AI Setup:"
+echo "  [1] Offline Primary Only (Layer 1 0ms Library + 20 Modules + PC Controls)"
+echo "  [2] Offline Primary + Native GGUF Local LLM (llama-cpp-python, zero Ollama)"
+echo "  [3] Offline Primary + NVIDIA NIM Cloud API (set NVIDIA_API_KEY in .env)"
 read -r -p "Select option [1/2/3] (default 1): " AI_CHOICE || AI_CHOICE="1"
 
 if [ "$AI_CHOICE" = "2" ]; then
     echo "[INFO] Installing llama-cpp-python & huggingface-hub..."
-    pip install llama-cpp-python huggingface-hub >> logs/install.log 2>&1 || echo "[WARN] Check logs/install.log"
-    echo "[OK] Native Offline AI runtime ready! Drop .gguf files into models/ or run /ai_download."
+    pip install llama-cpp-python huggingface-hub >> reports/install.log 2>&1 || echo "[WARN] Check reports/install.log"
+    echo "[OK] Native Offline AI runtime ready! Drop .gguf files into assets/models/ or run /ai_download."
 elif [ "$AI_CHOICE" = "3" ]; then
-    echo "[TIP] Register at https://router.classai.id?aff=RORYPR8OJ and set CLASSAI_API_KEY in .env"
+    echo "[TIP] Generate NVIDIA_API_KEY at https://build.nvidia.com and paste into .env"
 fi
 
-echo "[LEARNING] Running First-Install PC System Discovery..."
+echo "[LEARNING] Running First-Install PC Discovery & 20-Module Self-Test..."
 python main.py --discover
+python main.py --self-test
 
 echo ""
 echo "============================================================================"
-echo "  ULTRON v1.0.0 NEON HIGH INSTALLATION COMPLETE!"
+echo "  ULTRON v1.0.0 NEON HIGH UNIFIED INSTALLATION COMPLETE!"
 echo "  Launch with: source .venv/bin/activate && python main.py"
 echo "============================================================================"
