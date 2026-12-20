@@ -1,0 +1,10 @@
+{
+  "active_mode": "AUTO",
+  "selected_model_file": "",
+  "preset": "BALANCED",
+  "temperature": 0.4,
+  "top_p": 0.9,
+  "max_tokens": 768,
+  "n_ctx": 4096,
+  "n_gpu_layers": -1
+}

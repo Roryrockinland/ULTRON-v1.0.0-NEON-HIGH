@@ -1,9 +1,22 @@
 import re
 import sqlite3
 import json
+from contextlib import contextmanager
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any, List
+
+
+def _utcnow() -> datetime:
+    """
+    Naive UTC now, compatible with every timestamp already in the database.
+
+    `datetime.utcnow()` is deprecated from Python 3.12 and scheduled for removal,
+    so it will start failing on a future interpreter. It returned a NAIVE value,
+    and rows already stored as naive UTC must keep comparing correctly, so this
+    keeps the naive form on purpose rather than switching to aware datetimes.
+    """
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class MemoryManager:
@@ -22,10 +35,22 @@ class MemoryManager:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self):
+        """
+        Yield a connection and ALWAYS close it.
+
+        `with sqlite3.connect(...)` only commits/rolls back â€” it never closes
+        the handle, so every call leaked a file lock. On Windows that made the
+        database undeletable and broke 16 of 19 tests with PermissionError.
+        """
         conn = sqlite3.connect(self.db_path, timeout=10.0)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            with conn:  # commit on success, roll back on exception
+                yield conn
+        finally:
+            conn.close()
 
     def _init_db(self) -> None:
         with self._connect() as conn:
@@ -111,7 +136,7 @@ class MemoryManager:
         if not clean_trigger or not clean_solution:
             return False
 
-        now = datetime.utcnow().isoformat()
+        now = _utcnow().isoformat()
         with self._connect() as conn:
             existing = conn.execute(
                 "SELECT id, use_count FROM core_knowledge WHERE trigger_key = ?",
@@ -156,7 +181,7 @@ class MemoryManager:
         return [dict(r) for r in rows]
 
     def prune_stale_memory(self, max_age_days: int = 45) -> int:
-        cutoff = (datetime.utcnow() - timedelta(days=max_age_days)).isoformat()
+        cutoff = (_utcnow() - timedelta(days=max_age_days)).isoformat()
         with self._connect() as conn:
             cur = conn.execute(
                 "DELETE FROM core_knowledge WHERE use_count <= 1 AND updated_at < ?",
@@ -169,7 +194,7 @@ class MemoryManager:
         v = (pref_value or "").strip()[:120]
         if not k or not v:
             return
-        now = datetime.utcnow().isoformat()
+        now = _utcnow().isoformat()
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT id, weight FROM user_preferences WHERE pref_key = ? AND pref_value = ?",
@@ -205,7 +230,7 @@ class MemoryManager:
         return "\n".join(lines)
 
     def save_system_profile(self, profile_dict: Dict[str, Any]) -> None:
-        now = datetime.utcnow().isoformat()
+        now = _utcnow().isoformat()
         with self._connect() as conn:
             for k, v in profile_dict.items():
                 val_str = json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else str(v)
@@ -224,7 +249,7 @@ class MemoryManager:
         clean = (directive or "").strip()
         if not clean:
             return
-        now = datetime.utcnow().isoformat()
+        now = _utcnow().isoformat()
         with self._connect() as conn:
             conn.execute(
                 "INSERT INTO user_directives (chat_id, intent, directive, outcome_preview, created_at) "
@@ -294,7 +319,7 @@ class MemoryManager:
         }
 
     def ensure_session_focus(self, chat_id: str, first_message: str) -> Dict[str, Any]:
-        now = datetime.utcnow().isoformat()
+        now = _utcnow().isoformat()
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT * FROM session_focus WHERE chat_id = ?", (chat_id,)
@@ -318,7 +343,7 @@ class MemoryManager:
             }
 
     def override_session_goal(self, chat_id: str, new_goal: str) -> None:
-        now = datetime.utcnow().isoformat()
+        now = _utcnow().isoformat()
         with self._connect() as conn:
             conn.execute(
                 "UPDATE session_focus SET primary_goal = ?, updated_at = ? WHERE chat_id = ?",
@@ -333,7 +358,7 @@ class MemoryManager:
         new_summary: Optional[str] = None,
         new_decision: Optional[str] = None
     ) -> None:
-        now = datetime.utcnow().isoformat()
+        now = _utcnow().isoformat()
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT locked_decisions, rolling_summary FROM session_focus WHERE chat_id = ?",
@@ -394,7 +419,7 @@ class MemoryManager:
             conn.execute(
                 "INSERT INTO command_logs (chat_id, command, exit_code, output_preview, verified, created_at) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
-                (chat_id, command, exit_code, (output or "")[:400], 1 if verified else 0, datetime.utcnow().isoformat())
+                (chat_id, command, exit_code, (output or "")[:400], 1 if verified else 0, _utcnow().isoformat())
             )
 
 
@@ -418,7 +443,7 @@ class MemoryManager:
         if not clean_topic or not clean_content:
             return {"ok": False, "error": "Topic and content must not be empty."}
 
-        now = datetime.utcnow().isoformat()
+        now = _utcnow().isoformat()
         with self._connect() as conn:
             conn.execute(
                 """

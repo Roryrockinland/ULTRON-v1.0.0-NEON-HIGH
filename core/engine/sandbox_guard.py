@@ -26,6 +26,11 @@ SECRET_ENV_KEYS: Tuple[str, ...] = (
     "QWEN_API_KEY",
     "EMAIL_APP_PASSWORD",
     "SMTP_PASSWORD",
+    # Home Assistant bearer token: it grants full control of the user's smart
+    # home, so it must be redacted exactly like an API key.
+    "HOME_ASSISTANT_TOKEN",
+    "HOME_ASSISTANT_URL",
+    "ULTRON_TTS_VOICE",
 )
 
 

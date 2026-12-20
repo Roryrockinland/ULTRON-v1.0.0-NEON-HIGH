@@ -83,7 +83,9 @@ class VoiceEngineModule(BaseCoreModule):
                 lang_hint="id-ID" if self.language == "id-ID" else "en-US",
                 wake_word=self.wake_word if self.wake_word_only else None,
             )
-            return "[VoiceEngine // V2V] Continuous Voice-to-Voice conversation loop STARTED (barge-in active)."
+            if not eng.hands_free_loop:
+                return "[VoiceEngine // V2V] Unable to start conversation loop; speech recognition is unavailable."
+            return "[VoiceEngine // V2V] Continuous Voice-to-Voice conversation loop STARTED (half-duplex)."
 
         if sub in {"stop", "off"}:
             eng.stop_voice_conversation()

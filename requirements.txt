@@ -1,4 +1,7 @@
-# ULTRON v1.0.0 — NEON HIGH UNIFIED Dependencies
+# ULTRON v1.0.0 - NEON HIGH UNIFIED Dependencies
+# Everything here is required for a full install. install.bat / install.sh
+# installs these silently and package-by-package, so a single unavailable
+# wheel degrades one feature instead of blocking the app.
 requests>=2.31.0
 psutil>=5.9.8
 python-dotenv>=1.0.1
@@ -10,16 +13,44 @@ PySide6>=6.7.0
 # Two-Way Voice-to-Voice Core (Offline TTS + Microphone STT)
 pyttsx3>=2.90
 SpeechRecognition>=3.10.4
-# Optional microphone backend on Windows/Linux:
-# PyAudio>=0.2.14
+# Windows SAPI bridge used to render speech to WAV for the Ultron DSP
+# pitch/resonance pipeline (desktop_ui/ultron_voice.py).
+pywin32>=306; sys_platform == "win32"
+# Microphone capture. SpeechRecognition's own Microphone needs PyAudio, which
+# has no wheel for Python 3.15; desktop_ui/mic_capture.py records through
+# PortAudio instead.
+sounddevice>=0.4.6
+# Windows microphone mute & volume state (tools/mic_level.py, tools/fix_mic.py).
+pycaw>=20230407; sys_platform == "win32"
 
-# Optional Computer Vision, Gesture Control, OCR & Window Control:
-# opencv-python>=4.9.0
-# mediapipe>=0.10.14
-# Pillow>=10.3.0
+# Computer Vision, Gesture Control and screen capture. These are core: gesture
+# control and the vision modules need them, and the screen agent uses Pillow.
+numpy>=1.26
+opencv-python>=4.9.0
+mediapipe>=0.10.14
+Pillow>=10.3.0
+
+# ---------------------------------------------------------------------------
+# OPTIONAL EXTRAS
+#
+# These are NOT required. ULTRON detects each one at runtime and degrades a
+# single feature (never the whole app) when it is missing. As of Python 3.15
+# none of them has a published wheel yet, so a fresh install will report them
+# as unavailable and everything else still works:
+#
+#   pytesseract  + a Tesseract binary -> offline OCR of screen pixels.
+#                  Without it the screen agent reads the REAL file from disk
+#                  (which is better anyway) and says so plainly.
+#   pygetwindow  -> legacy window lookup. ULTRON uses its own ctypes/win32
+#                  implementation (core/engine/desktop_control.py) instead, so
+#                  window control works with NO extra package.
+#   PyAudio      -> SpeechRecognition's Microphone. sounddevice is used instead.
+#   llama-cpp-python + huggingface-hub -> native Layer-2 GGUF inference.
+#                  Installed separately by the installer because the wheel is
+#                  platform-specific. The 0 ms offline library is Layer 1.
+# ---------------------------------------------------------------------------
 # pytesseract>=0.3.10
 # pygetwindow>=0.0.9
-
-# Optional Layer 2: Native Offline GGUF AI Engine (Zero Ollama Required!)
+# PyAudio>=0.2.14
 # llama-cpp-python>=0.3.0
 # huggingface-hub>=0.26.0

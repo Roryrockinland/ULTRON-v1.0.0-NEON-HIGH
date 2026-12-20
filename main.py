@@ -28,7 +28,8 @@ from router_engine import RouterEngine
 
 
 def run_self_test(router: RouterEngine) -> int:
-    print("\n--- ULTRON v1.0.0 NEON HIGH UNIFIED SELF-TEST (20 CORE MODULES + V2V + KNOWLEDGE) ---")
+    print(f"\n--- ULTRON v1.0.0 NEON HIGH UNIFIED SELF-TEST "
+          f"({len(router.core_statuses)} CORE MODULES + V2V + KNOWLEDGE) ---")
     failed = [s for s in router.core_statuses if not s.loaded]
     for st in router.core_statuses:
         flag = "OK" if st.loaded else "ERROR"
@@ -66,6 +67,9 @@ def run_self_test(router: RouterEngine) -> int:
         "/vision status",
         "/doctor check",
         "/update status",
+        "/files tree .",
+        "/screen look",
+        "/mouse pos",
     ]
     for cmd in sample_commands:
         res = router.handle_message("self_test", cmd, auto_exec=False)
@@ -79,7 +83,7 @@ def run_self_test(router: RouterEngine) -> int:
         return 1
 
     print(
-        f"\nSELF-TEST PASSED: {len(router.core_statuses)}/20 core modules OK, "
+        f"\nSELF-TEST PASSED: {len(router.core_statuses)} core modules OK, "
         f"{len(router.plugins.plugins)} external plugins OK, "
         f"{len(sample_commands)} command & Voice-to-Voice checks passed."
     )
@@ -103,9 +107,28 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="ULTRON v1.0.0 NEON HIGH UNIFIED")
     parser.add_argument("--cli", action="store_true", help="Run in headless CLI mode")
     parser.add_argument("--discover", action="store_true", help="Run first-install PC discovery")
-    parser.add_argument("--self-test", action="store_true", help="Run 20-module self-test")
+    parser.add_argument("--self-test", action="store_true", help="Run the full module + command self-test")
+    parser.add_argument("--install-deps", action="store_true",
+                        help="Silently install/repair every dependency, then exit")
     parser.add_argument("--neon-mode", default=os.getenv("ULTRON_NEON_MODE", "NEON_HIGH"))
     args = parser.parse_args()
+
+    # Silent self-healing on boot: install anything that is missing, without
+    # asking. This is deliberate for a first run on a clean machine, where the
+    # app would otherwise die on `import cv2`. Existing installs are a no-op
+    # (every pip call is resolved instantly) and the log lands in
+    # reports/install.log. Set ULTRON_AUTO_INSTALL=0 to opt out.
+    skip_bootstrap = any((args.discover, args.self_test, args.cli))
+    if args.install_deps or (not skip_bootstrap and os.getenv("ULTRON_AUTO_INSTALL", "1") not in {"0", "false", "no"}):
+        try:
+            from bootstrap import bootstrap
+            report = bootstrap(ROOT_DIR, quiet=not args.install_deps)
+            if args.install_deps:
+                print(f"Bootstrap complete. Failed: {report.get('failed') or 'none'}. "
+                      f"Degraded: {report.get('degraded') or 'none'}.")
+                return 0
+        except Exception as exc:
+            print(f"[BOOTSTRAP] Skipped ({exc}). Continuing with what is installed.", file=sys.stderr)
 
     router = RouterEngine(
         db_path=str(ROOT_DIR / "config" / "ultron_memory.db"),

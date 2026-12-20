@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from importlib import import_module
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 CORE_MODULE_REGISTRY: List[str] = [
@@ -25,6 +26,9 @@ CORE_MODULE_REGISTRY: List[str] = [
     "vision_watch",
     "doctor_lab",
     "updater_lab",
+    "file_agent_module",
+    "screen_agent_module",
+    "input_agent_module",
 ]
 
 
@@ -38,7 +42,12 @@ class BaseCoreModule:
 
     def __init__(self, context: Dict[str, Any]) -> None:
         self.ctx = context
-        self.root_dir = context["root_dir"]
+        # Several modules do path arithmetic on `root_dir` (`self.root_dir / "captures"`),
+        # so it must be a Path. It used to be whatever the caller passed in, which
+        # was a plain string — every such module raised "unsupported operand
+        # type(s) for /: 'str' and 'str'" during construction and was silently
+        # dropped by the loader, so five of the twenty tools never existed.
+        self.root_dir = Path(context["root_dir"])
         self.memory = context["memory"]
         self.guard = context["guard"]
         self.providers = context["providers"]
@@ -88,7 +97,14 @@ class CoreModuleLoader:
                 py_mod = import_module(f"core.modules.{mod_name}")
                 factory = getattr(py_mod, "create_module")
                 instance: BaseCoreModule = factory(self.context)
-                health = instance.health_check()
+                # A module's *health probe* must never decide whether the module
+                # exists. Previously one raising health_check() dropped the whole
+                # tool from the registry, so a diagnostics bug silently removed
+                # a feature the user could still have used.
+                try:
+                    health = instance.health_check()
+                except Exception as exc:
+                    health = {"status": "DEGRADED", "detail": f"{type(exc).__name__}: {exc}"}
                 self.modules[mod_name] = instance
                 for cmd in instance.commands:
                     key = cmd.lstrip("/").lower().strip()

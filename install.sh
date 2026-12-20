@@ -1,50 +1,97 @@
 #!/usr/bin/env bash
-set -e
+# =============================================================================
+#  ULTRON v1.0.0 // SILENT INSTALLER (Linux / macOS)
+#  Installs every dependency, the gesture model and .env with zero prompts.
+#  Run:  chmod +x install.sh && ./install.sh
+#        ./install.sh --verbose
+# =============================================================================
+set -u
 
-mkdir -p reports config backups captures/shots captures/videos captures/vision assets/models assets/voices workspace/writing
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT" || exit 1
+mkdir -p reports
 
-echo "============================================================================"
-echo "  ULTRON v1.0.0 // NEON HIGH UNIFIED EDITION — 20 CORE MODULES + V2V"
-echo "  Dual-Brain: Primary OFFLINE Core + NVIDIA NIM Cloud API"
-echo "  Program & System Architecture by Rory Prayana (RORYROCKINLAND)"
-echo "  Powered by Gemini Neon High  |  MIT License"
-echo "============================================================================"
-echo ""
+if [ "${1:-}" = "--verbose" ]; then PYQ=""; else PYQ=(--quiet); fi
 
-if [ ! -d ".venv" ]; then
-    python3 -m venv .venv
+echo "==========================================================================="
+echo "  ULTRON v1.0.0 // NEON HIGH UNIFIED  -  SILENT INSTALL"
+echo "==========================================================================="
+
+# ---- 1. Locate Python ------------------------------------------------------
+PY=""
+for cand in python3 python; do
+    if command -v "$cand" >/dev/null 2>&1; then PY="$cand"; break; fi
+done
+if [ -z "$PY" ]; then
+    echo "[FAIL] Python 3.10+ not found on PATH."
+    exit 1
+fi
+echo "[OK] Using $PY ($(${PY} --version 2>&1))"
+
+# ---- 2. Virtual environment -----------------------------------------------
+if [ ! -x ".venv/bin/python" ]; then
+    echo "[INFO] Creating virtual environment..."
+    "$PY" -m venv .venv >> reports/install.log 2>&1 || { echo "[FAIL] venv creation failed"; exit 1; }
+fi
+VPY=".venv/bin/python"
+echo "[OK] Virtual environment ready."
+
+# ---- 3. Dependencies -------------------------------------------------------
+echo "[INFO] Installing dependencies silently (log: reports/install.log)..."
+"$VPY" -m pip install --upgrade pip "${PYQ[@]}" >> reports/install.log 2>&1
+"$VPY" -m pip install -r requirements.txt "${PYQ[@]}" >> reports/install.log 2>&1
+for pkg in numpy opencv-python mediapipe Pillow; do
+    if "$VPY" -m pip install "$pkg" "${PYQ[@]}" >> reports/install.log 2>&1; then
+        echo "[OK] $pkg"
+    else
+        echo "[WARN] $pkg skipped - related feature degrades"
+    fi
+done
+
+# ---- 4. Native offline LLM runtime ----------------------------------------
+if "$VPY" -m pip install llama-cpp-python "${PYQ[@]}" >> reports/install.log 2>&1; then
+    echo "[OK] Native GGUF runtime ready"
+else
+    echo "[WARN] llama-cpp-python unavailable - the offline library is still active"
 fi
 
-source .venv/bin/activate
-python -m pip install --upgrade pip > reports/install.log 2>&1
-pip install -r requirements.txt >> reports/install.log 2>&1 || echo "[WARN] Optional package notice; see reports/install.log"
+# ---- 5. Gesture model ------------------------------------------------------
+if [ ! -s "assets/models/gesture_recognizer.task" ]; then
+    echo "[INFO] Fetching MediaPipe gesture model..."
+    "$VPY" - <<'PY' >> reports/install.log 2>&1
+import os, urllib.request
+os.makedirs("assets/models", exist_ok=True)
+urllib.request.urlretrieve(
+    "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/"
+    "gesture_recognizer/float16/1/gesture_recognizer.task",
+    "assets/models/gesture_recognizer.task",
+)
+print("gesture model downloaded")
+PY
+    [ -s "assets/models/gesture_recognizer.task" ] && echo "[OK] Gesture model ready" || echo "[WARN] Gesture model not downloaded - gestures degrade"
+else
+    echo "[OK] Gesture model already present"
+fi
 
-if [ ! -f ".env" ]; then
+# ---- 6. .env ---------------------------------------------------------------
+if [ ! -f ".env" ] && [ -f ".env.example" ]; then
     cp .env.example .env
-    echo "[OK] Created .env from .env.example."
+    echo "[OK] Created .env from .env.example"
 fi
 
-echo ""
-echo "Choose your Dual-Brain AI Setup:"
-echo "  [1] Offline Primary Only (Layer 1 0ms Library + 20 Modules + PC Controls)"
-echo "  [2] Offline Primary + Native GGUF Local LLM (llama-cpp-python, zero Ollama)"
-echo "  [3] Offline Primary + NVIDIA NIM Cloud API (set NVIDIA_API_KEY in .env)"
-read -r -p "Select option [1/2/3] (default 1): " AI_CHOICE || AI_CHOICE="1"
+# ---- 7. Folders ------------------------------------------------------------
+mkdir -p reports config backups assets/models assets/voices \
+         workspace/writing captures/shots captures/videos captures/vision
 
-if [ "$AI_CHOICE" = "2" ]; then
-    echo "[INFO] Installing llama-cpp-python & huggingface-hub..."
-    pip install llama-cpp-python huggingface-hub >> reports/install.log 2>&1 || echo "[WARN] Check reports/install.log"
-    echo "[OK] Native Offline AI runtime ready! Drop .gguf files into assets/models/ or run /ai_download."
-elif [ "$AI_CHOICE" = "3" ]; then
-    echo "[TIP] Generate NVIDIA_API_KEY at https://build.nvidia.com and paste into .env"
-fi
-
-echo "[LEARNING] Running First-Install PC Discovery & 20-Module Self-Test..."
-python main.py --discover
-python main.py --self-test
+# ---- 8. Profile + self-test ------------------------------------------------
+echo "[INFO] Profiling this machine and self-testing modules..."
+"$VPY" main.py --discover >> reports/install.log 2>&1
+"$VPY" main.py --self-test && echo "[OK] All modules loaded" || echo "[WARN] Some modules reported errors"
 
 echo ""
-echo "============================================================================"
-echo "  ULTRON v1.0.0 NEON HIGH UNIFIED INSTALLATION COMPLETE!"
-echo "  Launch with: source .venv/bin/activate && python main.py"
-echo "============================================================================"
+echo "==========================================================================="
+echo "  INSTALL COMPLETE"
+echo "  Launch: source .venv/bin/activate && python main.py"
+echo "  Log   : reports/install.log"
+echo "  No API key? ULTRON runs on its offline library until you add one in the UI."
+echo "==========================================================================="

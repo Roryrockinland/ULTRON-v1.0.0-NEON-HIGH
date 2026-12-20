@@ -47,6 +47,13 @@ class TutorSolverModule(BaseCoreModule):
         if not expr:
             return "[TutorSolver] Usage: /solve <expression or ax + b = c>"
 
+        # Re-space operators. `shlex.split` (used by every other module's
+        # argument parser) and casual typing both strip the spaces around +/-,
+        # so "2x + 3 = 11" arrives as "2x 3 11" and "2x+3=11" as "2x+3=11".
+        # Normalising here means the equation is understood however it was typed.
+        expr = re.sub(r"\s*([+\-*/=])\s*", r" \1 ", expr)
+        expr = re.sub(r"\s+", " ", expr).strip()
+
         m = re.match(r"^\s*([+-]?\d*(?:\.\d+)?)\s*x\s*([+-]\s*\d+(?:\.\d+)?)?\s*=\s*([+-]?\d+(?:\.\d+)?)\s*$", expr, re.IGNORECASE)
         if m:
             a_str = m.group(1)
@@ -59,6 +66,20 @@ class TutorSolverModule(BaseCoreModule):
             return (
                 f"[TutorSolver] Step 1: {a:g}x = {c:g} - ({b:g}) = {c - b:g}\n"
                 f"Step 2: x = {c - b:g} / {a:g} = {x:g}"
+            )
+
+        # Division form: "x/2 = 7" or "3x/4 = 6" -> x = c * den / num.
+        d = re.match(r"^\s*([+-]?\d*(?:\.\d+)?)\s*x\s*/\s*(\d+(?:\.\d+)?)\s*=\s*([+-]?\d+(?:\.\d+)?)\s*$", expr, re.IGNORECASE)
+        if d:
+            num_s, den_s, c_s = d.groups()
+            num = 1.0 if num_s in {"", "+"} else (-1.0 if num_s == "-" else float(num_s))
+            den, c = float(den_s), float(c_s)
+            if den == 0:
+                return "[TutorSolver] Division by zero (denominator = 0)."
+            x = c * den / num
+            return (
+                f"[TutorSolver] Step 1: {num:g}x = {c:g} * {den:g} = {c * den:g}\n"
+                f"Step 2: x = {c * den:g} / {num:g} = {x:g}"
             )
 
         try:

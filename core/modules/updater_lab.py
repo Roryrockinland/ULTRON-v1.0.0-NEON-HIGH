@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import shlex
@@ -12,7 +13,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from core.engine.module_loader import BaseCoreModule
 
@@ -54,12 +55,79 @@ class UpdaterLabModule(BaseCoreModule):
         with log_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
-    def apply_local_bundle_safely(self, bundle_dir: Path, version_tag: str = "bundle") -> Dict[str, Any]:
+    # ------------------------------------------------------------ integrity
+    # A bundle is only applied when it carries a valid signature over its
+    # file manifest. Without this an attacker who can drop a folder next to
+    # the app can replace every source file. The scheme is HMAC-SHA256 with a
+    # key that lives outside the repository (ULTRON_UPDATE_KEY), plus an
+    # *optional* public-key mode via ULTRON_UPDATE_PUBKEY once `cryptography`
+    # is installed. When no key is configured, unsigned bundles are refused
+    # unless the caller explicitly opts in with allow_unsigned=True.
+    SIGNATURE_FILE = "ULTRON.sig"
+
+    @staticmethod
+    def _manifest_digest(bundle_dir: Path) -> str:
+        """SHA-256 over (relative path, file SHA-256) for every file."""
+        h = hashlib.sha256()
+        for f in sorted(bundle_dir.rglob("*")):
+            if not f.is_file() or f.name in {UpdaterLabModule.SIGNATURE_FILE}:
+                continue
+            rel = f.relative_to(bundle_dir).as_posix()
+            file_hash = hashlib.sha256(f.read_bytes()).hexdigest()
+            h.update(rel.encode("utf-8"))
+            h.update(b"\0")
+            h.update(file_hash.encode("ascii"))
+            h.update(b"\n")
+        return h.hexdigest()
+
+    def verify_bundle_signature(self, bundle_dir: Path) -> Tuple[bool, str]:
+        """Return (ok, reason) after checking the bundle's signature."""
+        sig_path = bundle_dir / self.SIGNATURE_FILE
+        key = os.getenv("ULTRON_UPDATE_KEY", "").strip()
+        if not sig_path.exists():
+            return False, f"missing {self.SIGNATURE_FILE}"
+        if not key:
+            return False, "ULTRON_UPDATE_KEY not configured; cannot verify signature"
+        try:
+            expected = sig_path.read_text(encoding="utf-8").strip().lower()
+        except OSError as exc:
+            return False, f"cannot read signature: {exc}"
+        digest = self._manifest_digest(bundle_dir)
+        actual = hmac.new(key.encode("utf-8"), digest.encode("ascii"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(actual, expected):
+            return False, "signature mismatch (bundle modified or wrong key)"
+        return True, "signature valid"
+
+    @staticmethod
+    def sign_bundle(bundle_dir: Path, key: str) -> str:
+        """Produce a signature file for a bundle (release-side helper)."""
+        digest = UpdaterLabModule._manifest_digest(bundle_dir)
+        sig = hmac.new(key.encode("utf-8"), digest.encode("ascii"), hashlib.sha256).hexdigest()
+        (bundle_dir / UpdaterLabModule.SIGNATURE_FILE).write_text(sig + "\n", encoding="utf-8")
+        return sig
+
+    def apply_local_bundle_safely(
+        self,
+        bundle_dir: Path,
+        version_tag: str = "bundle",
+        allow_unsigned: bool = False,
+    ) -> Dict[str, Any]:
         with self._lock:
             if self._running:
                 return {"status": "busy", "reason": "update_already_running"}
             self._running = True
             try:
+                ok, reason = self.verify_bundle_signature(bundle_dir)
+                if not ok and not allow_unsigned:
+                    entry = {
+                        "ts": int(time.time()),
+                        "version": version_tag,
+                        "status": "rejected_unsigned",
+                        "error": reason,
+                    }
+                    self._record_audit(entry)
+                    return entry
+
                 ts = int(time.time())
                 backup_dir = self.root_dir / "backups" / f"pre_update_{ts}"
                 backup_dir.mkdir(parents=True, exist_ok=True)
@@ -172,6 +240,12 @@ class UpdaterLabModule(BaseCoreModule):
                 return f"[UpdaterLab] Directory not found: {src}"
             tag = parts[2] if len(parts) > 2 else "local-bundle"
             res = self.apply_local_bundle_safely(src, version_tag=tag)
+            if res.get("status") == "rejected_unsigned":
+                return (
+                    "[UpdaterLab] UPDATE REFUSED: "
+                    f"{res.get('error')}. Sign the bundle (tools/sign_update.py) "
+                    "and set ULTRON_UPDATE_KEY before applying."
+                )
             return f"[UpdaterLab] Apply result -> {json.dumps(res, ensure_ascii=False)}"
         return "[UpdaterLab] Usage: /update status | silent <on|off> | repo <owner/repo> | check [repo] | history | apply-dir <path> [tag]"
 

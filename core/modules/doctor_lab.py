@@ -6,7 +6,7 @@ import sys
 import time
 from typing import Any, Dict, List
 
-from core.engine.module_loader import BaseCoreModule
+from core.engine.module_loader import BaseCoreModule, CORE_MODULE_REGISTRY
 
 
 class DoctorLabModule(BaseCoreModule):
@@ -52,14 +52,18 @@ class DoctorLabModule(BaseCoreModule):
                 "code": shutil.which("code") is not None,
             },
             "db_exists": self.memory.db_path.exists(),
-            "status": "HEALTHY" if not missing and len(mods) >= 20 else "ATTENTION",
+            "status": ("HEALTHY" if not missing and len(mods) >= len(CORE_MODULE_REGISTRY)
+                       else "ATTENTION"),
         }
         rep_file = self.root_dir / "reports" / "doctor_report.json"
         rep_file.parent.mkdir(parents=True, exist_ok=True)
         rep_file.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        # The denominator is the registry's own length, not a hardcoded 20: the
+        # module set grows, and "modules=23/20" looks like a bug to the user.
         return (
             f"[DoctorLab] status={report['status']} | python={report['python']} | "
-            f"modules={report['core_modules_loaded']}/20 | missing_dirs={missing} | report=reports/{rep_file.name}"
+            f"modules={report['core_modules_loaded']}/{len(CORE_MODULE_REGISTRY)} | "
+            f"missing_dirs={missing} | report=reports/{rep_file.name}"
         )
 
 
