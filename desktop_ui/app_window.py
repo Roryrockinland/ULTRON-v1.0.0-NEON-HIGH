@@ -142,6 +142,7 @@ class UltronDesktopWindow(QMainWindow):
         self.router.on_code_stream_chunk = lambda fname, code: self.bridge.code_stream_chunk.emit(fname, code)
 
         # Voice Engine
+        self.last_lang: str = 'id'
         self.voice = UltronVoiceEngine(
             on_speech_start=lambda: self.bridge.speech_started.emit(),
             on_speech_end=lambda: self.bridge.speech_ended.emit(),
@@ -151,6 +152,8 @@ class UltronDesktopWindow(QMainWindow):
             on_voice_error=lambda err: self.bridge.voice_notice.emit(err),
         )
 
+        if hasattr(self.router, 'attach_voice_engine'):
+            self.router.attach_voice_engine(self.voice)
         self._build_ui(face_image_path)
         self._connect_signals()
 
@@ -262,7 +265,7 @@ class UltronDesktopWindow(QMainWindow):
         # Offline GGUF Model Selector + Parameter Preset (Zero Ollama!)
         off_mdl_row = QHBoxLayout()
         self.off_model_combo = QComboBox()
-        self.off_model_combo.setToolTip("Select local .gguf model in models/ or catalog ID")
+        self.off_model_combo.setToolTip("Select local .gguf model in assets/models/ or catalog ID")
         self.off_preset_combo = QComboBox()
         self.off_preset_combo.addItems(["BALANCED", "CODING_PRECISION", "CREATIVE_WICKED", "LOW_RAM_CPU"])
         b_apply_ai = QPushButton("SET AI")
@@ -492,7 +495,8 @@ class UltronDesktopWindow(QMainWindow):
         self.mute_btn.setText("VOICE: MUTED" if self.voice.muted else "VOICE: ON")
 
     def _trigger_voice_listen(self) -> None:
-        self.voice.listen_once(lang_hint="en-US")
+        hint = "id-ID" if getattr(self, "last_lang", "id") == "id" else "en-US"
+        self.voice.listen_once(lang_hint=hint)
 
     def _on_voice_transcript(self, text: str) -> None:
         self._send_command(text)
@@ -533,6 +537,7 @@ class UltronDesktopWindow(QMainWindow):
         tele = res.get("hud_telemetry", {})
         self.current_irritation = int(tele.get("irritation_level", 0))
         lang = tele.get("lang", "en")
+        self.last_lang = lang
         scoff = bool(tele.get("scoff", False))
 
         if tele.get("core_promoted"):
@@ -631,7 +636,14 @@ class UltronDesktopWindow(QMainWindow):
             scan_st = self.router.remediator.get_status()
             self.scan_bar.setValue(int(scan_st.get("progress", 0)))
             self.canvas.set_scan_progress(int(scan_st.get("progress", 0)))
+            if hasattr(self.router, 'poll_background_tick'):
+                self.router.poll_background_tick()
             self._refresh_visual_state()
+
+    def closeEvent(self, event) -> None:
+        if hasattr(self.router, 'shutdown'):
+            self.router.shutdown()
+        super().closeEvent(event)
 
     def keyPressEvent(self, event) -> None:
         if event.key() == Qt.Key_Escape:
